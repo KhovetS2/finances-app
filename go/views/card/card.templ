@@ -1,0 +1,125 @@
+package card
+
+import (
+	"finances/components"
+	"finances/models"
+	"finances/views"
+	"fmt"
+)
+
+templ List(cards []models.CreditCard) {
+	@views.Layout("Cartões de Crédito", "/cards") {
+		@components.PageHeader("Meus Cartões", "Gerencie seus cartões de crédito.", "/cards/new", "Novo Cartão")
+		<div class="bg-white rounded-2xl shadow-sm border border-gray-100/50 overflow-hidden ring-1 ring-gray-900/5">
+			if len(cards) == 0 {
+				@components.EmptyState("Nenhum cartão cadastrado.")
+			} else {
+				<div class="overflow-x-auto">
+					<table class="w-full text-sm">
+						<thead>
+							<tr class="bg-gray-50/80 border-b border-gray-100">
+								<th class="text-left px-6 py-3.5 font-semibold text-gray-600">Status</th>
+								<th class="text-left px-6 py-3.5 font-semibold text-gray-600">Pessoa</th>
+								<th class="text-left px-6 py-3.5 font-semibold text-gray-600">Nome</th>
+								<th class="text-left px-6 py-3.5 font-semibold text-gray-600">Conta Base</th>
+								<th class="text-right px-6 py-3.5 font-semibold text-gray-600">Limite Total</th>
+								<th class="text-right px-6 py-3.5 font-semibold text-gray-600">Limite Usado</th>
+								<th class="text-center px-6 py-3.5 font-semibold text-gray-600">Vencimento</th>
+								<th class="text-right px-6 py-3.5 font-semibold text-gray-600">Ações</th>
+							</tr>
+						</thead>
+						<tbody class="divide-y divide-gray-50">
+							for _, c := range cards {
+								<tr class="hover:bg-gray-50/50 transition-colors">
+									<td class="px-6 py-4">
+										if c.IsActive {
+											<span class="inline-flex items-center px-2 py-1 rounded-md text-xs font-medium bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20">Ativo</span>
+										} else {
+											<span class="inline-flex items-center px-2 py-1 rounded-md text-xs font-medium bg-gray-50 text-gray-600 ring-1 ring-inset ring-gray-600/20">Inativo</span>
+										}
+									</td>
+									<td class="px-6 py-4 text-gray-900">{ c.ManagedPerson.Name }</td>
+									<td class="px-6 py-4 text-gray-900 font-medium">{ c.Name }</td>
+									<td class="px-6 py-4 text-gray-600">
+										if c.Account != nil {
+											{ c.Account.Name }
+										} else {
+											<span class="text-gray-400 italic">Não vinculada</span>
+										}
+									</td>
+									<td class="px-6 py-4 text-right font-medium text-gray-900">{ fmt.Sprintf("R$ %.2f", c.LimitTotal) }</td>
+									<td class="px-6 py-4 text-right font-medium text-amber-600">{ fmt.Sprintf("R$ %.2f", c.LimitUsed) }</td>
+									<td class="px-6 py-4 text-center text-gray-600">Dia { fmt.Sprintf("%02d", c.DueDay) }</td>
+									<td class="px-6 py-4">
+										<div class="flex items-center justify-end gap-1">
+											@components.EditLink("/cards", c.ID)
+											@components.DeleteButton("/cards", c.ID)
+										</div>
+									</td>
+								</tr>
+							}
+						</tbody>
+					</table>
+				</div>
+			}
+		</div>
+	}
+}
+
+templ Form(c *models.CreditCard, persons []models.ManagedPerson, accounts []models.Account, isEdit bool, errMsg string) {
+	@views.Layout(formTitle(isEdit), "/cards") {
+		<div class="max-w-xl mx-auto">
+			@components.PageHeader(formTitle(isEdit), "", "", "")
+			if errMsg != "" {
+				@components.ErrorAlert(errMsg)
+			}
+			<div class="bg-white rounded-2xl shadow-sm border border-gray-100/50 p-6 ring-1 ring-gray-900/5">
+				<form
+					if isEdit {
+						hx-put={ fmt.Sprintf("/cards/%d", c.ID) }
+					} else {
+						hx-post="/cards"
+					}
+					hx-target="body"
+					class="space-y-5"
+				>
+					@components.SelectField("Pessoa", "managed_person_id", personOpts(persons), fmt.Sprintf("%d", c.ManagedPersonID), true)
+					@components.FormField("Nome do Cartão", "name", "text", c.Name, true)
+					
+					<div class="grid grid-cols-2 gap-5">
+						@components.NumberField("Limite Total", "limit_total", fmt.Sprintf("%.2f", c.LimitTotal), "0.01", true)
+					</div>
+
+					<div class="grid grid-cols-2 gap-5">
+						@components.NumberField("Dia de Fechamento", "closing_day", fmt.Sprintf("%d", c.ClosingDay), "1", true)
+						@components.NumberField("Dia de Vencimento", "due_day", fmt.Sprintf("%d", c.DueDay), "1", true)
+					</div>
+
+					@components.SelectField("Conta Base (Opcional)", "account_id", accountOpts(accounts), printPtr(c.AccountID), false)
+					@components.Checkbox("Cartão Ativo", "is_active", c.IsActive)
+
+					<div class="flex items-center justify-end gap-3 pt-4 border-t border-gray-100">
+						<a href="/cards" class="px-4 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 bg-white hover:bg-gray-50 border border-gray-200 rounded-lg shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-gray-200">Cancelar</a>
+						<button type="submit" class="px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2">
+							if isEdit {
+								Salvar Alterações
+							} else {
+								Adicionar Cartão
+							}
+						</button>
+					</div>
+				</form>
+			</div>
+		</div>
+	}
+}
+
+func formTitle(isEdit bool) string { if isEdit { return "Editar Cartão" }; return "Novo Cartão" }
+func printPtr(u *uint) string { if u != nil { return fmt.Sprintf("%d", *u) }; return "" }
+func personOpts(ps []models.ManagedPerson) []components.SelectOption {
+	o := make([]components.SelectOption, len(ps)); for i, p := range ps { o[i] = components.SelectOption{Value: fmt.Sprintf("%d", p.ID), Label: p.Name} }; return o
+}
+func accountOpts(as []models.Account) []components.SelectOption {
+	o := []components.SelectOption{{Value: "", Label: "Selecionar Conta..."}}
+	for _, a := range as { o = append(o, components.SelectOption{Value: fmt.Sprintf("%d", a.ID), Label: a.Name}) }; return o
+}

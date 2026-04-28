@@ -1,0 +1,220 @@
+package invoice
+
+import (
+	"finances/components"
+	"finances/models"
+	"finances/views"
+	"fmt"
+)
+
+templ List(invoices []models.CreditCardInvoice) {
+	@views.Layout("Faturas de Cartão", "/invoices") {
+		@components.PageHeader("Faturas", "Gerencie o pagamento de faturas de cartão de crédito.", "", "")
+		<div class="bg-white rounded-2xl shadow-sm border border-gray-100/50 overflow-hidden ring-1 ring-gray-900/5">
+			if len(invoices) == 0 {
+				@components.EmptyState("Nenhuma fatura encontrada.")
+			} else {
+				<div class="overflow-x-auto">
+					<table class="w-full text-sm">
+						<thead>
+							<tr class="bg-gray-50/80 border-b border-gray-100">
+								<th class="text-left px-6 py-3.5 font-semibold text-gray-600">Cartão</th>
+								<th class="text-center px-6 py-3.5 font-semibold text-gray-600">Competência</th>
+								<th class="text-center px-6 py-3.5 font-semibold text-gray-600">Vencimento</th>
+								<th class="text-right px-6 py-3.5 font-semibold text-gray-600">Total</th>
+								<th class="text-right px-6 py-3.5 font-semibold text-gray-600">Restante</th>
+								<th class="text-center px-6 py-3.5 font-semibold text-gray-600">Status</th>
+								<th class="text-right px-6 py-3.5 font-semibold text-gray-600">Ações</th>
+							</tr>
+						</thead>
+						<tbody class="divide-y divide-gray-50">
+							for _, inv := range invoices {
+								<tr class="hover:bg-gray-50/50 transition-colors">
+									<td class="px-6 py-4 font-medium text-gray-900">{ inv.CreditCard.Name }</td>
+									<td class="px-6 py-4 text-center text-gray-600">{ fmt.Sprintf("%02d/%04d", inv.CompetenceMonth, inv.CompetenceYear) }</td>
+									<td class="px-6 py-4 text-center text-gray-600">{ inv.DueDate }</td>
+									<td class="px-6 py-4 text-right text-gray-900">{ fmt.Sprintf("R$ %.2f", inv.TotalAmount) }</td>
+									<td class="px-6 py-4 text-right font-semibold text-rose-600">{ fmt.Sprintf("R$ %.2f", inv.RemainingAmount) }</td>
+									<td class="px-6 py-4 text-center">
+										@statusBadge(inv.Status)
+									</td>
+									<td class="px-6 py-4">
+										<div class="flex items-center justify-end gap-2">
+											<a href={ templ.SafeURL(fmt.Sprintf("/invoices/%d", inv.ID)) } class="text-blue-600 hover:text-blue-800 font-medium text-sm">Visualizar</a>
+											if inv.RemainingAmount > 0 {
+												<a href={ templ.SafeURL(fmt.Sprintf("/invoices/%d/pay", inv.ID)) } class="px-3 py-1.5 bg-blue-50 text-blue-700 hover:bg-blue-100 rounded-lg text-xs font-semibold transition-colors">Pagar</a>
+											}
+										</div>
+									</td>
+								</tr>
+							}
+						</tbody>
+					</table>
+				</div>
+			}
+		</div>
+	}
+}
+
+templ statusBadge(status string) {
+	switch status {
+		case "open":
+			<span class="px-2.5 py-1 rounded-full text-xs font-medium bg-amber-50 text-amber-700">Aberta</span>
+		case "closed":
+			<span class="px-2.5 py-1 rounded-full text-xs font-medium bg-blue-50 text-blue-700">Fechada</span>
+		case "paid":
+			<span class="px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700">Paga</span>
+		case "partially_paid":
+			<span class="px-2.5 py-1 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700">Parc. Paga</span>
+		case "overdue":
+			<span class="px-2.5 py-1 rounded-full text-xs font-medium bg-rose-50 text-rose-700">Atrasada</span>
+	}
+}
+
+templ Show(inv *models.CreditCardInvoice) {
+	@views.Layout("Detalhes da Fatura", "/invoices") {
+		<div class="max-w-3xl mx-auto space-y-6">
+			<div class="flex items-center justify-between">
+				<div>
+					<h2 class="text-2xl font-bold text-gray-900 tracking-tight">Fatura - { inv.CreditCard.Name }</h2>
+					<p class="text-sm text-gray-500 mt-1">
+						Competência { fmt.Sprintf("%02d/%04d", inv.CompetenceMonth, inv.CompetenceYear) }
+					</p>
+				</div>
+				<div class="flex items-center gap-3">
+					if inv.RemainingAmount > 0 {
+						<a href={ templ.SafeURL(fmt.Sprintf("/invoices/%d/pay", inv.ID)) } class="px-5 py-2.5 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-all font-medium shadow-sm">Realizar Pagamento</a>
+					}
+					<a href="/invoices" class="px-4 py-2.5 text-gray-600 hover:text-gray-900 bg-white hover:bg-gray-50 font-medium rounded-xl border border-gray-200 shadow-sm transition-all">Voltar</a>
+				</div>
+			</div>
+
+			<div class="grid grid-cols-3 gap-6">
+				<div class="bg-white p-6 rounded-2xl border border-gray-100/50 shadow-sm">
+					<p class="text-sm text-gray-500 font-medium font-medium">Total da Fatura</p>
+					<p class="text-2xl font-bold text-gray-900 mt-1">R$ { fmt.Sprintf("%.2f", inv.TotalAmount) }</p>
+				</div>
+				<div class="bg-white p-6 rounded-2xl border border-gray-100/50 shadow-sm">
+					<p class="text-sm text-gray-500 font-medium">Pago</p>
+					<p class="text-2xl font-bold text-emerald-600 mt-1">R$ { fmt.Sprintf("%.2f", inv.PaidAmount) }</p>
+				</div>
+				<div class="bg-white p-6 rounded-2xl border border-gray-100/50 shadow-sm">
+					<p class="text-sm text-gray-500 font-medium">Restante</p>
+					<p class="text-2xl font-bold text-rose-600 mt-1">R$ { fmt.Sprintf("%.2f", inv.RemainingAmount) }</p>
+				</div>
+			</div>
+
+			<div class="bg-white rounded-2xl shadow-sm border border-gray-100/50 ring-1 ring-gray-900/5 overflow-hidden">
+				<div class="px-6 py-4 border-b border-gray-100 bg-gray-50/50 flex justify-between items-center">
+					<h3 class="font-semibold text-gray-900">Itens e Transações</h3>
+					@statusBadge(inv.Status)
+				</div>
+				<div class="overflow-x-auto">
+					<table class="w-full text-sm">
+						<thead>
+							<tr class="bg-white border-b border-gray-100">
+								<th class="text-left px-6 py-3 font-semibold text-gray-600">Data</th>
+								<th class="text-left px-6 py-3 font-semibold text-gray-600">Descrição</th>
+								<th class="text-center px-6 py-3 font-semibold text-gray-600">Tipo</th>
+								<th class="text-right px-6 py-3 font-semibold text-gray-600">Valor</th>
+							</tr>
+						</thead>
+						<tbody class="divide-y divide-gray-50 bg-white">
+							if len(inv.Items) == 0 {
+								<tr>
+									<td colspan="4" class="px-6 py-8 text-center text-gray-500">Nenhuma compra ou parcela nesta fatura.</td>
+								</tr>
+							} else {
+								for _, item := range inv.Items {
+									<tr class="hover:bg-gray-50/50 transition-colors">
+										<td class="px-6 py-3 text-gray-600 whitespace-nowrap">{ item.PurchaseDate }</td>
+										<td class="px-6 py-3 text-gray-900 font-medium">{ item.Description }</td>
+										<td class="px-6 py-3 text-center">
+											if item.EntryType == "installment" {
+												<span class="text-xs text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full font-medium">Parcela { fmt.Sprintf("%d", *item.InstallmentNumber) }</span>
+											} else {
+												<span class="text-xs text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full font-medium">Compra à Vista</span>
+											}
+										</td>
+										<td class="px-6 py-3 text-right text-gray-900 font-medium">{ fmt.Sprintf("R$ %.2f", item.Amount) }</td>
+									</tr>
+								}
+							}
+						</tbody>
+					</table>
+				</div>
+			</div>
+		</div>
+	}
+}
+
+templ PayForm(inv *models.CreditCardInvoice, persons []models.ManagedPerson, accounts []models.Account, errMsg string) {
+	@views.Layout("Pagar Fatura", "/invoices") {
+		<div class="max-w-2xl mx-auto">
+			@components.PageHeader(fmt.Sprintf("Pagar Fatura - %s", inv.CreditCard.Name), fmt.Sprintf("Competência: %02d/%04d | Restante: R$ %.2f", inv.CompetenceMonth, inv.CompetenceYear, inv.RemainingAmount), "", "")
+			if errMsg != "" {
+				@components.ErrorAlert(errMsg)
+			}
+			<div class="bg-white rounded-2xl shadow-sm border border-gray-100/50 p-6 ring-1 ring-gray-900/5">
+				<form
+					hx-post={ fmt.Sprintf("/invoices/%d/pay", inv.ID) }
+					hx-target="body"
+					class="space-y-5"
+				>
+					<input type="hidden" name="managed_person_id" value={ fmt.Sprintf("%d", inv.CreditCard.ManagedPersonID) } />
+					@components.SelectField("Conta para Débito", "financial_account_id", financialAccOpts(accounts), "", true)
+					@components.NumberField("Valor do Pagamento", "amount", fmt.Sprintf("%.2f", inv.RemainingAmount), "0.01", true)
+					@components.FormField("Data do Pagamento", "payment_date", "date", "", true)
+					<div class="flex items-center gap-3 pt-4 border-t border-gray-100 mt-4">
+						<button type="submit" class="px-5 py-2.5 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-all shadow-sm font-medium text-sm">
+							Confirmar Pagamento
+						</button>
+						<a href="/invoices" class="px-5 py-2.5 text-gray-600 hover:text-gray-800 rounded-xl hover:bg-gray-100 transition-all font-medium text-sm">Cancelar</a>
+					</div>
+				</form>
+			</div>
+			
+			<div class="mt-8">
+				<h3 class="text-lg font-semibold text-gray-900 mb-4">Itens da Fatura</h3>
+				<div class="bg-white rounded-2xl shadow-sm border border-gray-100/50 overflow-hidden ring-1 ring-gray-900/5">
+					<div class="overflow-x-auto">
+						<table class="w-full text-sm">
+							<thead>
+								<tr class="bg-gray-50/80 border-b border-gray-100">
+									<th class="text-left px-6 py-3 font-semibold text-gray-600">Data</th>
+									<th class="text-left px-6 py-3 font-semibold text-gray-600">Descrição</th>
+									<th class="text-right px-6 py-3 font-semibold text-gray-600">Valor</th>
+								</tr>
+							</thead>
+							<tbody class="divide-y divide-gray-50">
+								if len(inv.Items) == 0 {
+									<tr>
+										<td colspan="3" class="px-6 py-4 text-center text-gray-500">Nenhum item nesta fatura.</td>
+									</tr>
+								} else {
+									for _, item := range inv.Items {
+										<tr class="hover:bg-gray-50/50 transition-colors">
+											<td class="px-6 py-3 text-gray-600 whitespace-nowrap">{ item.PurchaseDate }</td>
+											<td class="px-6 py-3 text-gray-900">{ item.Description }</td>
+											<td class="px-6 py-3 text-right text-gray-900 font-medium">{ fmt.Sprintf("R$ %.2f", item.Amount) }</td>
+										</tr>
+									}
+								}
+							</tbody>
+						</table>
+					</div>
+				</div>
+			</div>
+		</div>
+	}
+}
+
+func financialAccOpts(as []models.Account) []components.SelectOption {
+	var opts []components.SelectOption
+	for _, a := range as {
+		if a.AccountType != "credit_card" {
+			opts = append(opts, components.SelectOption{Value: fmt.Sprintf("%d", a.ID), Label: a.Name})
+		}
+	}
+	return opts
+}

@@ -1,0 +1,152 @@
+package category
+
+import (
+	"finances/components"
+	"finances/models"
+	"finances/views"
+	"fmt"
+)
+
+templ List(categories []models.Category) {
+	@views.Layout("Categorias", "/categories") {
+		@components.PageHeader("Categorias", "Organize suas transações por categorias.", "/categories/new", "Nova Categoria")
+		<div class="bg-white rounded-2xl shadow-sm border border-gray-100/50 overflow-hidden ring-1 ring-gray-900/5">
+			if len(categories) == 0 {
+				@components.EmptyState("Nenhuma categoria cadastrada ainda.")
+			} else {
+				<div class="overflow-x-auto">
+					<table class="w-full text-sm">
+						<thead>
+							<tr class="bg-gray-50/80 border-b border-gray-100">
+								<th class="text-left px-6 py-3.5 font-semibold text-gray-600">Nome</th>
+								<th class="text-left px-6 py-3.5 font-semibold text-gray-600">Tipo</th>
+								<th class="text-left px-6 py-3.5 font-semibold text-gray-600">Pai</th>
+								<th class="text-center px-6 py-3.5 font-semibold text-gray-600">Cor</th>
+								<th class="text-center px-6 py-3.5 font-semibold text-gray-600">Ativo</th>
+								<th class="text-right px-6 py-3.5 font-semibold text-gray-600">Ações</th>
+							</tr>
+						</thead>
+						<tbody class="divide-y divide-gray-50">
+							for _, c := range categories {
+								<tr class="hover:bg-gray-50/50 transition-colors">
+									<td class="px-6 py-4 font-medium text-gray-900">{ c.Name }</td>
+									<td class="px-6 py-4">
+										@kindBadge(c.Kind)
+									</td>
+									<td class="px-6 py-4 text-gray-600">
+										if c.Parent != nil {
+											{ c.Parent.Name }
+										} else {
+											<span class="text-gray-400">—</span>
+										}
+									</td>
+									<td class="px-6 py-4 text-center">
+										if c.Color != nil {
+											<span class="inline-block w-5 h-5 rounded-full border border-gray-200" style={ fmt.Sprintf("background-color: %s", *c.Color) }></span>
+										} else {
+											<span class="text-gray-400">—</span>
+										}
+									</td>
+									<td class="px-6 py-4 text-center">
+										if c.IsActive {
+											<span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span>
+										} else {
+											<span class="w-2.5 h-2.5 rounded-full bg-gray-300 inline-block"></span>
+										}
+									</td>
+									<td class="px-6 py-4">
+										<div class="flex items-center justify-end gap-1">
+											@components.EditLink("/categories", c.ID)
+											@components.DeleteButton("/categories", c.ID)
+										</div>
+									</td>
+								</tr>
+							}
+						</tbody>
+					</table>
+				</div>
+			}
+		</div>
+	}
+}
+
+templ kindBadge(kind string) {
+	switch kind {
+		case "income":
+			<span class="px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700">Receita</span>
+		case "expense":
+			<span class="px-2.5 py-1 rounded-full text-xs font-medium bg-rose-50 text-rose-700">Despesa</span>
+		case "transfer":
+			<span class="px-2.5 py-1 rounded-full text-xs font-medium bg-blue-50 text-blue-700">Transferência</span>
+	}
+}
+
+templ Form(cat *models.Category, categories []models.Category, isEdit bool, errMsg string) {
+	@views.Layout(formTitle(isEdit), "/categories") {
+		<div class="max-w-2xl">
+			@components.PageHeader(formTitle(isEdit), "", "", "")
+			if errMsg != "" {
+				@components.ErrorAlert(errMsg)
+			}
+			<div class="bg-white rounded-2xl shadow-sm border border-gray-100/50 p-6 ring-1 ring-gray-900/5">
+				<form
+					if isEdit {
+						hx-put={ fmt.Sprintf("/categories/%d", cat.ID) }
+					} else {
+						hx-post="/categories"
+					}
+					hx-target="body"
+					class="space-y-5"
+				>
+					@components.FormField("Nome", "name", "text", cat.Name, true)
+					@components.SelectField("Tipo", "kind", kindOptions(), cat.Kind, true)
+					@components.SelectField("Categoria Pai", "parent_id", catOptions(categories), ptrUintStr(cat.ParentID), false)
+					@components.FormField("Cor (hex)", "color", "color", ptrStr(cat.Color), false)
+					@components.FormField("Ícone", "icon", "text", ptrStr(cat.Icon), false)
+					@components.Checkbox("Ativa", "is_active", cat.IsActive)
+					<div class="flex items-center gap-3 pt-4 border-t border-gray-100">
+						<button type="submit" class="px-5 py-2.5 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-all shadow-sm font-medium text-sm">
+							if isEdit {
+							Atualizar
+						} else {
+							Cadastrar
+						}
+						</button>
+						<a href="/categories" class="px-5 py-2.5 text-gray-600 hover:text-gray-800 rounded-xl hover:bg-gray-100 transition-all font-medium text-sm">Cancelar</a>
+					</div>
+				</form>
+			</div>
+		</div>
+	}
+}
+
+func formTitle(isEdit bool) string {
+	if isEdit { return "Editar Categoria" }
+	return "Nova Categoria"
+}
+
+func ptrStr(s *string) string {
+	if s != nil { return *s }
+	return ""
+}
+
+func ptrUintStr(u *uint) string {
+	if u != nil { return fmt.Sprintf("%d", *u) }
+	return ""
+}
+
+func kindOptions() []components.SelectOption {
+	return []components.SelectOption{
+		{Value: "income", Label: "Receita"},
+		{Value: "expense", Label: "Despesa"},
+		{Value: "transfer", Label: "Transferência"},
+	}
+}
+
+func catOptions(cats []models.Category) []components.SelectOption {
+	opts := make([]components.SelectOption, len(cats))
+	for i, c := range cats {
+		opts[i] = components.SelectOption{Value: fmt.Sprintf("%d", c.ID), Label: c.Name}
+	}
+	return opts
+}

@@ -1,0 +1,110 @@
+package product_category
+
+import (
+	"finances/components"
+	"finances/models"
+	"finances/views"
+	"fmt"
+)
+
+templ List(categories []models.ProductCategory) {
+	@views.Layout("Categorias de Produto", "/product-categories") {
+		@components.PageHeader("Categorias de Produto", "Organize seus produtos por categorias.", "/product-categories/new", "Nova Categoria")
+		<div class="bg-white rounded-2xl shadow-sm border border-gray-100/50 overflow-hidden ring-1 ring-gray-900/5">
+			if len(categories) == 0 {
+				@components.EmptyState("Nenhuma categoria de produto cadastrada.")
+			} else {
+				<div class="overflow-x-auto">
+					<table class="w-full text-sm">
+						<thead>
+							<tr class="bg-gray-50/80 border-b border-gray-100">
+								<th class="text-left px-6 py-3.5 font-semibold text-gray-600">Nome</th>
+								<th class="text-left px-6 py-3.5 font-semibold text-gray-600">Pai</th>
+								<th class="text-right px-6 py-3.5 font-semibold text-gray-600">Ações</th>
+							</tr>
+						</thead>
+						<tbody class="divide-y divide-gray-50">
+							for _, c := range categories {
+								<tr class="hover:bg-gray-50/50 transition-colors">
+									<td class="px-6 py-4 font-medium text-gray-900">{ c.Name }</td>
+									<td class="px-6 py-4 text-gray-600">
+										if c.Parent != nil {
+											{ c.Parent.Name }
+										} else {
+											<span class="text-gray-400">—</span>
+										}
+									</td>
+									<td class="px-6 py-4">
+										<div class="flex items-center justify-end gap-1">
+											@components.EditLink("/product-categories", c.ID)
+											@components.DeleteButton("/product-categories", c.ID)
+										</div>
+									</td>
+								</tr>
+							}
+						</tbody>
+					</table>
+				</div>
+			}
+		</div>
+	}
+}
+
+templ Form(cat *models.ProductCategory, categories []models.ProductCategory, isEdit bool, errMsg string) {
+	@views.Layout(formTitle(isEdit), "/product-categories") {
+		<div class="max-w-2xl">
+			@components.PageHeader(formTitle(isEdit), "", "", "")
+			if errMsg != "" {
+				@components.ErrorAlert(errMsg)
+			}
+			<div class="bg-white rounded-2xl shadow-sm border border-gray-100/50 p-6 ring-1 ring-gray-900/5">
+				<form
+					if isEdit {
+						hx-put={ fmt.Sprintf("/product-categories/%d", cat.ID) }
+					} else {
+						hx-post="/product-categories"
+					}
+					hx-target="body"
+					class="space-y-5"
+				>
+					@components.FormField("Nome", "name", "text", cat.Name, true)
+					@components.SelectField("Categoria Pai", "parent_id", catOptions(categories), ptrUintStr(cat.ParentID), false)
+					@components.TextArea("Observações", "notes", ptrStr(cat.Notes), false)
+					<div class="flex items-center gap-3 pt-4 border-t border-gray-100">
+						<button type="submit" class="px-5 py-2.5 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-all shadow-sm font-medium text-sm">
+							if isEdit {
+							Atualizar
+						} else {
+							Cadastrar
+						}
+						</button>
+						<a href="/product-categories" class="px-5 py-2.5 text-gray-600 hover:text-gray-800 rounded-xl hover:bg-gray-100 transition-all font-medium text-sm">Cancelar</a>
+					</div>
+				</form>
+			</div>
+		</div>
+	}
+}
+
+func formTitle(isEdit bool) string {
+	if isEdit { return "Editar Categoria de Produto" }
+	return "Nova Categoria de Produto"
+}
+
+func ptrStr(s *string) string {
+	if s != nil { return *s }
+	return ""
+}
+
+func ptrUintStr(u *uint) string {
+	if u != nil { return fmt.Sprintf("%d", *u) }
+	return ""
+}
+
+func catOptions(cats []models.ProductCategory) []components.SelectOption {
+	opts := make([]components.SelectOption, len(cats))
+	for i, c := range cats {
+		opts[i] = components.SelectOption{Value: fmt.Sprintf("%d", c.ID), Label: c.Name}
+	}
+	return opts
+}

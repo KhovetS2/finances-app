@@ -1,0 +1,106 @@
+package merchant
+
+import (
+	"finances/components"
+	"finances/models"
+	"finances/views"
+	"fmt"
+)
+
+templ List(merchants []models.Merchant) {
+	@views.Layout("Comerciantes", "/merchants") {
+		@components.PageHeader("Comerciantes", "Gerencie os estabelecimentos.", "/merchants/new", "Novo Comerciante")
+		<div class="bg-white rounded-2xl shadow-sm border border-gray-100/50 overflow-hidden ring-1 ring-gray-900/5">
+			if len(merchants) == 0 {
+				@components.EmptyState("Nenhum comerciante cadastrado ainda.")
+			} else {
+				<div class="overflow-x-auto">
+					<table class="w-full text-sm">
+						<thead>
+							<tr class="bg-gray-50/80 border-b border-gray-100">
+								<th class="text-left px-6 py-3.5 font-semibold text-gray-600">Nome</th>
+								<th class="text-left px-6 py-3.5 font-semibold text-gray-600">Tipo</th>
+								<th class="text-right px-6 py-3.5 font-semibold text-gray-600">Ações</th>
+							</tr>
+						</thead>
+						<tbody class="divide-y divide-gray-50">
+							for _, m := range merchants {
+								<tr class="hover:bg-gray-50/50 transition-colors">
+									<td class="px-6 py-4 font-medium text-gray-900">{ m.Name }</td>
+									<td class="px-6 py-4">
+										<span class="px-2.5 py-1 rounded-full text-xs font-medium bg-amber-50 text-amber-700">{ m.MerchantType }</span>
+									</td>
+									<td class="px-6 py-4">
+										<div class="flex items-center justify-end gap-1">
+											@components.EditLink("/merchants", m.ID)
+											@components.DeleteButton("/merchants", m.ID)
+										</div>
+									</td>
+								</tr>
+							}
+						</tbody>
+					</table>
+				</div>
+			}
+		</div>
+	}
+}
+
+templ Form(m *models.Merchant, isEdit bool, errMsg string) {
+	@views.Layout(formTitle(isEdit), "/merchants") {
+		<div class="max-w-2xl">
+			@components.PageHeader(formTitle(isEdit), "", "", "")
+			if errMsg != "" {
+				@components.ErrorAlert(errMsg)
+			}
+			<div class="bg-white rounded-2xl shadow-sm border border-gray-100/50 p-6 ring-1 ring-gray-900/5">
+				<form
+					if isEdit {
+						hx-put={ fmt.Sprintf("/merchants/%d", m.ID) }
+					} else {
+						hx-post="/merchants"
+					}
+					hx-target="body"
+					class="space-y-5"
+				>
+					@components.FormField("Nome", "name", "text", m.Name, true)
+					@components.SelectField("Tipo", "merchant_type", merchantTypeOptions(), m.MerchantType, true)
+					@components.TextArea("Observações", "notes", ptrStr(m.Notes), false)
+					<div class="flex items-center gap-3 pt-4 border-t border-gray-100">
+						<button type="submit" class="px-5 py-2.5 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-all shadow-sm font-medium text-sm">
+							if isEdit {
+							Atualizar
+						} else {
+							Cadastrar
+						}
+						</button>
+						<a href="/merchants" class="px-5 py-2.5 text-gray-600 hover:text-gray-800 rounded-xl hover:bg-gray-100 transition-all font-medium text-sm">Cancelar</a>
+					</div>
+				</form>
+			</div>
+		</div>
+	}
+}
+
+func formTitle(isEdit bool) string {
+	if isEdit { return "Editar Comerciante" }
+	return "Novo Comerciante"
+}
+
+func ptrStr(s *string) string {
+	if s != nil { return *s }
+	return ""
+}
+
+func merchantTypeOptions() []components.SelectOption {
+	return []components.SelectOption{
+		{Value: "pharmacy", Label: "Farmácia"},
+		{Value: "supermarket", Label: "Supermercado"},
+		{Value: "ecommerce", Label: "E-commerce"},
+		{Value: "restaurant", Label: "Restaurante"},
+		{Value: "transport", Label: "Transporte"},
+		{Value: "utility", Label: "Utilidades"},
+		{Value: "healthcare", Label: "Saúde"},
+		{Value: "other", Label: "Outro"},
+	}
+}

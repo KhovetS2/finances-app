@@ -1,0 +1,25 @@
+package views
+
+import "finances/components"
+
+templ Layout(title string, activePath string) {
+	<!DOCTYPE html>
+	<html lang="pt-br">
+		<head>
+			<meta charset="UTF-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+			<title>{ title } - Finanças</title>
+			<link href="/static/output.css" rel="stylesheet"/>
+			<script src="https://unpkg.com/htmx.org@1.9.10"></script>
+			<script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+		</head>
+		<body class="bg-gray-50 flex h-screen overflow-hidden font-sans">
+			@components.Sidebar(activePath)
+			<div class="flex-1 overflow-y-auto">
+				<main class="p-6 md:p-8 max-w-6xl">
+					{ children... }
+				</main>
+			</div>
+		</body>
+	</html>
+}

@@ -1,0 +1,163 @@
+package account
+
+import (
+	"finances/components"
+	"finances/models"
+	"finances/views"
+	"fmt"
+)
+
+templ List(accounts []models.Account) {
+	@views.Layout("Contas", "/accounts") {
+		@components.PageHeader("Contas", "Gerencie suas contas bancárias e carteiras.", "/accounts/new", "Nova Conta")
+		<div class="bg-white rounded-2xl shadow-sm border border-gray-100/50 overflow-hidden ring-1 ring-gray-900/5">
+			if len(accounts) == 0 {
+				@components.EmptyState("Nenhuma conta cadastrada ainda.")
+			} else {
+				<div class="overflow-x-auto">
+					<table class="w-full text-sm">
+						<thead>
+							<tr class="bg-gray-50/80 border-b border-gray-100">
+								<th class="text-left px-6 py-3.5 font-semibold text-gray-600">Nome</th>
+								<th class="text-left px-6 py-3.5 font-semibold text-gray-600">Tipo</th>
+								<th class="text-left px-6 py-3.5 font-semibold text-gray-600">Instituição</th>
+								<th class="text-left px-6 py-3.5 font-semibold text-gray-600">Pessoa</th>
+								<th class="text-center px-6 py-3.5 font-semibold text-gray-600">Ativo</th>
+								<th class="text-right px-6 py-3.5 font-semibold text-gray-600">Ações</th>
+							</tr>
+						</thead>
+						<tbody class="divide-y divide-gray-50">
+							for _, a := range accounts {
+								<tr class="hover:bg-gray-50/50 transition-colors">
+									<td class="px-6 py-4 font-medium text-gray-900">{ a.Name }</td>
+									<td class="px-6 py-4">
+										<span class="px-2.5 py-1 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700">{ a.AccountType }</span>
+									</td>
+									<td class="px-6 py-4 text-gray-600">
+										if a.InstitutionName != nil {
+											{ *a.InstitutionName }
+										} else {
+											<span class="text-gray-400">—</span>
+										}
+									</td>
+									<td class="px-6 py-4 text-gray-600">{ a.ManagedPerson.Name }</td>
+									<td class="px-6 py-4 text-center">
+										if a.IsActive {
+											<span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span>
+										} else {
+											<span class="w-2.5 h-2.5 rounded-full bg-gray-300 inline-block"></span>
+										}
+									</td>
+									<td class="px-6 py-4">
+										<div class="flex items-center justify-end gap-1">
+											@components.EditLink("/accounts", a.ID)
+											@components.DeleteButton("/accounts", a.ID)
+										</div>
+									</td>
+								</tr>
+							}
+						</tbody>
+					</table>
+				</div>
+			}
+		</div>
+	}
+}
+
+templ Form(account *models.Account, persons []models.ManagedPerson, isEdit bool, errMsg string) {
+	@views.Layout(formTitle(isEdit), "/accounts") {
+		<div class="max-w-2xl">
+			@components.PageHeader(formTitle(isEdit), "", "", "")
+			if errMsg != "" {
+				@components.ErrorAlert(errMsg)
+			}
+			<div class="bg-white rounded-2xl shadow-sm border border-gray-100/50 p-6 ring-1 ring-gray-900/5">
+				<form
+					if isEdit {
+						hx-put={ fmt.Sprintf("/accounts/%d", account.ID) }
+					} else {
+						hx-post="/accounts"
+					}
+					hx-target="body"
+					class="space-y-5"
+				>
+					@components.SelectField("Pessoa", "managed_person_id", personOptions(persons), fmt.Sprintf("%d", account.ManagedPersonID), true)
+					@components.FormField("Nome da Conta", "name", "text", account.Name, true)
+					
+					<div>
+						<label class="block text-sm font-medium text-gray-700 mb-1">Tipo <span class="text-rose-500">*</span></label>
+						<select name="account_type" required class="w-full px-4 py-2.5 bg-gray-50/50 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all outline-none">
+							for _, opt := range accountTypeOptions() {
+								<option value={ opt.Value } selected?={ opt.Value == account.AccountType }>{ opt.Label }</option>
+							}
+						</select>
+					</div>
+
+					@components.FormField("Instituição", "institution_name", "text", ptrStr(account.InstitutionName), false)
+					@components.FormField("Moeda", "currency_code", "text", account.CurrencyCode, true)
+					@components.Checkbox("Conta Ativa", "is_active", account.IsActive)
+					
+					<div class="p-4 bg-blue-50/50 rounded-xl border border-blue-100 text-sm text-blue-800 flex flex-col gap-2">
+						<div class="flex items-center gap-2 font-semibold">
+							<svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+							Procurando por Limites de Crédito?
+						</div>
+						<p class="text-blue-700/80">
+							Cartões de Crédito agora são gerenciados de forma autônoma. Eles podem ser vinculados a uma conta corrente ou existir sozinhos.
+						</p>
+						<a href="/cards/new" class="text-blue-600 font-medium hover:underline inline-flex items-center gap-1 w-max">
+							Cadastrar um Cartão de Crédito <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
+						</a>
+					</div>
+
+					@components.TextArea("Observações", "notes", ptrStr(account.Notes), false)
+					<div class="flex items-center gap-3 pt-4 border-t border-gray-100">
+						<button type="submit" class="px-5 py-2.5 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-all shadow-sm font-medium text-sm">
+							if isEdit {
+							Atualizar
+						} else {
+							Cadastrar
+						}
+						</button>
+						<a href="/accounts" class="px-5 py-2.5 text-gray-600 hover:text-gray-800 rounded-xl hover:bg-gray-100 transition-all font-medium text-sm">Cancelar</a>
+					</div>
+				</form>
+			</div>
+		</div>
+	}
+}
+
+func formTitle(isEdit bool) string {
+	if isEdit { return "Editar Conta" }
+	return "Nova Conta"
+}
+
+func ptrStr(s *string) string {
+	if s != nil { return *s }
+	return ""
+}
+
+func ptrIntStr(i *int) string {
+	if i != nil { return fmt.Sprintf("%d", *i) }
+	return ""
+}
+
+func personOptions(persons []models.ManagedPerson) []components.SelectOption {
+	opts := make([]components.SelectOption, len(persons))
+	for i, p := range persons {
+		opts[i] = components.SelectOption{Value: fmt.Sprintf("%d", p.ID), Label: p.Name}
+	}
+	return opts
+}
+
+func accountTypeOptions() []components.SelectOption {
+	return []components.SelectOption{
+		{Value: "checking", Label: "Conta Corrente"},
+		{Value: "savings", Label: "Poupança"},
+		{Value: "cash", Label: "Dinheiro"},
+		{Value: "credit_card", Label: "Cartão de Crédito"},
+		{Value: "investment", Label: "Investimento"},
+		{Value: "wallet", Label: "Carteira Digital"},
+		{Value: "other", Label: "Outro"},
+	}
+}

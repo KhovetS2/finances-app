@@ -1,0 +1,317 @@
+package financial_transaction
+
+import (
+	"encoding/json"
+	"finances/components"
+	"finances/models"
+	"finances/views"
+	"fmt"
+)
+
+templ List(txns []models.FinancialTransaction) {
+	@views.Layout("Lançamentos", "/transactions") {
+		@components.PageHeader("Lançamentos (Transações & Compras)", "Visualize e gerencie suas movimentações financeiras.", "/transactions/new", "Novo Lançamento")
+		<div class="bg-white rounded-2xl shadow-sm border border-gray-100/50 overflow-hidden ring-1 ring-gray-900/5">
+			if len(txns) == 0 {
+				@components.EmptyState("Nenhum lançamento cadastrado ainda.")
+			} else {
+				<div class="overflow-x-auto">
+					<table class="w-full text-sm">
+						<thead>
+							<tr class="bg-gray-50/80 border-b border-gray-100">
+								<th class="text-left px-6 py-3.5 font-semibold text-gray-600">Data</th>
+								<th class="text-left px-6 py-3.5 font-semibold text-gray-600">Descrição</th>
+								<th class="text-left px-6 py-3.5 font-semibold text-gray-600">Tipo</th>
+								<th class="text-left px-6 py-3.5 font-semibold text-gray-600">Categoria</th>
+								<th class="text-left px-6 py-3.5 font-semibold text-gray-600">Conta/Cartão</th>
+								<th class="text-right px-6 py-3.5 font-semibold text-gray-600">Valor</th>
+								<th class="text-center px-6 py-3.5 font-semibold text-gray-600">Status</th>
+								<th class="text-right px-6 py-3.5 font-semibold text-gray-600">Ações</th>
+							</tr>
+						</thead>
+						<tbody class="divide-y divide-gray-50">
+							for _, t := range txns {
+								<tr class="hover:bg-gray-50/50 transition-colors">
+									<td class="px-6 py-4 text-gray-600 whitespace-nowrap">{ t.TransactionDate }</td>
+									<td class="px-6 py-4 font-medium text-gray-900">{ t.Description }</td>
+									<td class="px-6 py-4">
+										@txnTypeBadge(t.TransactionType)
+									</td>
+									<td class="px-6 py-4 text-gray-600">
+										if t.Category != nil {
+											{ t.Category.Name }
+										} else {
+											<span class="text-gray-400">—</span>
+										}
+									</td>
+									<td class="px-6 py-4 text-gray-600">{ t.Account.Name }</td>
+									<td class="px-6 py-4 text-right font-semibold whitespace-nowrap">
+										if t.TransactionType == "income" {
+											<span class="text-emerald-600">{ fmt.Sprintf("R$ %.2f", t.Amount) }</span>
+										} else {
+											<span class="text-gray-900">{ fmt.Sprintf("R$ %.2f", t.Amount) }</span>
+										}
+									</td>
+									<td class="px-6 py-4 text-center">
+										@statusBadge(t.Status)
+									</td>
+									<td class="px-6 py-4">
+										<div class="flex items-center justify-end gap-1">
+											<a href={ templ.SafeURL(fmt.Sprintf("/transactions/%d", t.ID)) } class="text-blue-600 hover:text-blue-800 font-medium text-xs px-2 py-1 rounded bg-blue-50">Detalhes</a>
+											@components.DeleteButton("/transactions", t.ID)
+										</div>
+									</td>
+								</tr>
+							}
+						</tbody>
+					</table>
+				</div>
+			}
+		</div>
+	}
+}
+
+templ txnTypeBadge(txnType string) {
+	switch txnType {
+		case "income":
+			<span class="px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700">Receita</span>
+		case "expense":
+			<span class="px-2.5 py-1 rounded-full text-xs font-medium bg-rose-50 text-rose-700">Despesa</span>
+		case "transfer":
+			<span class="px-2.5 py-1 rounded-full text-xs font-medium bg-blue-50 text-blue-700">Transferência</span>
+		case "invoice_payment":
+			<span class="px-2.5 py-1 rounded-full text-xs font-medium bg-purple-50 text-purple-700">Pgto Fatura</span>
+		case "adjustment":
+			<span class="px-2.5 py-1 rounded-full text-xs font-medium bg-amber-50 text-amber-700">Ajuste</span>
+		case "purchase":
+			<span class="px-2.5 py-1 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700">Compra</span>
+	}
+}
+
+templ statusBadge(status string) {
+	switch status {
+		case "pending":
+			<span class="px-2.5 py-1 rounded-full text-xs font-medium bg-amber-50 text-amber-700">Pendente</span>
+		case "confirmed":
+			<span class="px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700">Confirmada</span>
+		case "canceled":
+			<span class="px-2.5 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-500">Cancelada</span>
+	}
+}
+
+templ Form(t *models.FinancialTransaction, persons []models.ManagedPerson, accounts []models.Account, cards []models.CreditCard, categories []models.Category, merchants []models.Merchant, products []models.Product, purchaseItems []models.PurchaseItem, isEdit bool, errMsg string) {
+	@views.Layout(formTitle(isEdit), "/transactions") {
+		<div class="max-w-2xl">
+			@components.PageHeader(formTitle(isEdit), "", "", "")
+			if errMsg != "" {
+				@components.ErrorAlert(errMsg)
+			}
+			<div class="bg-white rounded-2xl shadow-sm border border-gray-100/50 p-6 ring-1 ring-gray-900/5">
+				<form
+					if isEdit {
+						hx-put={ fmt.Sprintf("/transactions/%d", t.ID) }
+					} else {
+						hx-post="/transactions"
+					}
+					hx-target="body"
+					class="space-y-5 flex flex-col"
+					x-data={ fmt.Sprintf("{ txnType: '%s', payMethod: 'pix', items: %s }", t.TransactionType, itemsToJSON(purchaseItems)) }
+				>
+					<input type="hidden" name="purchase_items_payload" :value="JSON.stringify(items)" />
+					@components.SelectField("Pessoa", "managed_person_id", personOpts(persons), fmt.Sprintf("%d", t.ManagedPersonID), true)
+
+					<div class="space-y-1.5">
+						<label for="transaction_type" class="block text-sm font-medium text-gray-700">Tipo de Lançamento</label>
+						<select id="transaction_type" name="transaction_type" x-model="txnType" required class="w-full px-3 py-2.5 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all outline-none bg-white">
+							<option value="expense">Despesa</option>
+							<option value="income">Receita</option>
+							<option value="transfer">Transferência</option>
+							<option value="purchase">Compra</option>
+							<option value="invoice_payment">Pgto Fatura</option>
+							<option value="adjustment">Ajuste</option>
+						</select>
+					</div>
+
+					<div x-show="txnType === 'purchase'" class="space-y-1.5 relative" style="display: none;">
+						<label for="payment_method_type" class="block text-sm font-medium text-gray-700">Forma de Pagamento (Compra)</label>
+						<select id="payment_method_type" name="payment_method_type" x-model="payMethod" class="w-full px-3 py-2.5 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all outline-none bg-white">
+							<option value="pix">PIX</option>
+							<option value="debit_card">Cartão de Débito</option>
+							<option value="credit_card">Cartão de Crédito</option>
+							<option value="cash">Dinheiro</option>
+							<option value="bank_transfer">Transferência Bancária</option>
+							<option value="boleto">Boleto</option>
+						</select>
+					</div>
+
+					<div x-show="payMethod === 'credit_card' && txnType === 'purchase'" style="display: none;">
+						<div>
+							@components.SelectField("Cartão de Crédito", "credit_card_id", creditCardOpts(cards), "", false)
+							<a href="/cards/new" class="text-xs font-medium text-blue-600 hover:text-blue-700 hover:underline mt-1.5 inline-block">Criar Novo Cartão &rarr;</a>
+						</div>
+						<div class="mt-4">
+							@components.NumberField("Número de Parcelas", "installment_count", "1", "1", false)
+						</div>
+					</div>
+
+					<div x-show="!(payMethod === 'credit_card' && txnType === 'purchase')">
+						@components.SelectField("Conta Financeira", "account_id", financialAccOpts(accounts), fmt.Sprintf("%d", t.AccountID), false)
+					</div>
+
+					<div x-show="txnType === 'purchase'" style="display: none;">
+						@components.SelectField("Comerciante", "merchant_id", merchantOpts(merchants), "", false)
+					</div>
+
+					<div x-show="txnType === 'purchase'" class="space-y-4 pt-4 border-t border-gray-100" style="display: none;">
+						<div class="flex items-center justify-between">
+							<h3 class="text-sm font-semibold text-gray-800">Itens Comprados (Opcional)</h3>
+							<button type="button" @click="items.push({ product_id: '', quantity: 1, unit_price: 0 })" class="text-xs px-3 py-1.5 bg-gray-100 text-gray-700 hover:bg-gray-200 font-medium rounded-lg transition-colors">+ Adicionar Item</button>
+						</div>
+
+						<div class="space-y-3">
+							<template x-for="(item, index) in items" :key="index">
+								<div class="p-4 rounded-xl border border-gray-200 bg-gray-50/50 flex flex-col gap-3 relative">
+									<button type="button" @click="items.splice(index, 1)" class="absolute top-3 right-3 text-gray-400 hover:text-red-500">
+										<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+									</button>
+									
+									<div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+										<div>
+											<label class="block text-xs font-semibold text-gray-600 uppercase tracking-wider mb-1">Produto</label>
+											<select x-model.number="item.product_id" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none bg-white">
+												<option value="">Selecionar...</option>
+												for _, p := range products {
+													<option value={ fmt.Sprintf("%d", p.ID) }>{ p.Name }</option>
+												}
+											</select>
+										</div>
+										<div class="grid grid-cols-2 gap-3">
+											<div>
+												<label class="block text-xs font-semibold text-gray-600 uppercase tracking-wider mb-1">QTD</label>
+												<input type="number" step="0.01" x-model.number="item.quantity" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none bg-white"/>
+											</div>
+											<div>
+												<label class="block text-xs font-semibold text-gray-600 uppercase tracking-wider mb-1">R$ Unit</label>
+												<input type="number" step="0.01" x-model.number="item.unit_price" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none bg-white"/>
+											</div>
+										</div>
+									</div>
+								</div>
+							</template>
+						</div>
+					</div>
+
+					<div x-show="txnType !== 'purchase' && txnType !== 'transfer'">
+						@components.SelectField("Categoria", "category_id", catOpts(categories), ptrUintStr(t.CategoryID), false)
+					</div>
+
+					@components.FormField("Descrição / Nome da Compra", "description", "text", t.Description, true)
+					@components.NumberField("Valor", "amount", fmt.Sprintf("%.2f", t.Amount), "0.01", true)
+					@components.FormField("Data", "transaction_date", "date", t.TransactionDate, true)
+
+					<div x-show="txnType !== 'purchase'">
+						@components.SelectField("Origem", "origin_type", originTypeOpts(), t.OriginType, false)
+						<div class="grid grid-cols-2 gap-4 mt-5">
+							@components.NumberField("Ano Competência", "competence_year", fmt.Sprintf("%d", t.CompetenceYear), "1", false)
+							@components.NumberField("Mês Competência", "competence_month", fmt.Sprintf("%d", t.CompetenceMonth), "1", false)
+						</div>
+						<div class="mt-5">
+							@components.SelectField("Status", "status", statusOpts(), t.Status, false)
+						</div>
+					</div>
+
+					@components.TextArea("Observações", "notes", ptrStr(t.Notes), false)
+
+					<div class="flex items-center gap-3 pt-4 border-t border-gray-100 mt-4">
+						<button type="submit" class="px-5 py-2.5 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-all shadow-sm font-medium text-sm">
+							if isEdit {
+							Atualizar
+						} else {
+							Cadastrar
+						}
+						</button>
+						<a href="/transactions" class="px-5 py-2.5 text-gray-600 hover:text-gray-800 rounded-xl hover:bg-gray-100 transition-all font-medium text-sm">Cancelar</a>
+					</div>
+				</form>
+			</div>
+		</div>
+	}
+}
+
+func formTitle(isEdit bool) string {
+	if isEdit { return "Editar Lançamento" }
+	return "Novo Lançamento"
+}
+
+func ptrStr(s *string) string { if s != nil { return *s }; return "" }
+
+func ptrUintStr(u *uint) string { if u != nil { return fmt.Sprintf("%d", *u) }; return "" }
+
+func personOpts(ps []models.ManagedPerson) []components.SelectOption {
+	opts := make([]components.SelectOption, len(ps)); for i, p := range ps { opts[i] = components.SelectOption{Value: fmt.Sprintf("%d", p.ID), Label: p.Name} }; return opts
+}
+func merchantOpts(ms []models.Merchant) []components.SelectOption {
+	opts := make([]components.SelectOption, len(ms)); for i, m := range ms { opts[i] = components.SelectOption{Value: fmt.Sprintf("%d", m.ID), Label: m.Name} }; return opts
+}
+
+func accountOpts(as []models.Account) []components.SelectOption {
+	opts := make([]components.SelectOption, len(as)); for i, a := range as { opts[i] = components.SelectOption{Value: fmt.Sprintf("%d", a.ID), Label: a.Name} }; return opts
+}
+
+func creditCardOpts(cs []models.CreditCard) []components.SelectOption {
+	var opts []components.SelectOption
+	for _, c := range cs {
+		opts = append(opts, components.SelectOption{Value: fmt.Sprintf("%d", c.ID), Label: c.Name})
+	}
+	return opts
+}
+
+func financialAccOpts(as []models.Account) []components.SelectOption {
+	var opts []components.SelectOption
+	for _, a := range as {
+		if a.AccountType != "credit_card" {
+			opts = append(opts, components.SelectOption{Value: fmt.Sprintf("%d", a.ID), Label: a.Name})
+		}
+	}
+	return opts
+}
+
+func catOpts(cs []models.Category) []components.SelectOption {
+	opts := make([]components.SelectOption, len(cs)); for i, c := range cs { opts[i] = components.SelectOption{Value: fmt.Sprintf("%d", c.ID), Label: c.Name} }; return opts
+}
+
+func originTypeOpts() []components.SelectOption {
+	return []components.SelectOption{
+		{Value: "manual", Label: "Manual"},
+		{Value: "purchase_cash", Label: "Compra"},
+		{Value: "recurring", Label: "Recorrente"},
+		{Value: "import", Label: "Importação"},
+		{Value: "invoice_payment", Label: "Fatura"},
+		{Value: "installment", Label: "Parcela"},
+		{Value: "adjustment", Label: "Ajuste"},
+	}
+}
+
+func statusOpts() []components.SelectOption {
+	return []components.SelectOption{
+		{Value: "pending", Label: "Pendente"},
+		{Value: "confirmed", Label: "Confirmada"},
+		{Value: "canceled", Label: "Cancelada"},
+	}
+}
+
+func itemsToJSON(items []models.PurchaseItem) string {
+	if items == nil || len(items) == 0 { return "[]" }
+	type SimpleItem struct {
+		ProductID uint `json:"product_id"`
+		Quantity float64 `json:"quantity"`
+		UnitPrice float64 `json:"unit_price"`
+	}
+	var res []SimpleItem
+	for _, it := range items {
+		res = append(res, SimpleItem{ProductID: it.ProductID, Quantity: it.Quantity, UnitPrice: it.UnitPrice})
+	}
+	b, _ := json.Marshal(res)
+	if len(b) > 0 { return string(b) }
+	return "[]"
+}

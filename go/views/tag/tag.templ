@@ -1,0 +1,96 @@
+package tag
+
+import (
+	"finances/components"
+	"finances/models"
+	"finances/views"
+	"fmt"
+)
+
+templ List(tags []models.Tag) {
+	@views.Layout("Tags", "/tags") {
+		@components.PageHeader("Tags", "Gerencie as tags para transações.", "/tags/new", "Nova Tag")
+		<div class="bg-white rounded-2xl shadow-sm border border-gray-100/50 overflow-hidden ring-1 ring-gray-900/5">
+			if len(tags) == 0 {
+				@components.EmptyState("Nenhuma tag cadastrada ainda.")
+			} else {
+				<div class="overflow-x-auto">
+					<table class="w-full text-sm">
+						<thead>
+							<tr class="bg-gray-50/80 border-b border-gray-100">
+								<th class="text-left px-6 py-3.5 font-semibold text-gray-600">Nome</th>
+								<th class="text-center px-6 py-3.5 font-semibold text-gray-600">Cor</th>
+								<th class="text-right px-6 py-3.5 font-semibold text-gray-600">Ações</th>
+							</tr>
+						</thead>
+						<tbody class="divide-y divide-gray-50">
+							for _, t := range tags {
+								<tr class="hover:bg-gray-50/50 transition-colors">
+									<td class="px-6 py-4 font-medium text-gray-900">{ t.Name }</td>
+									<td class="px-6 py-4 text-center">
+										if t.Color != nil {
+											<span class="inline-block w-5 h-5 rounded-full border border-gray-200" style={ fmt.Sprintf("background-color: %s", *t.Color) }></span>
+										} else {
+											<span class="text-gray-400">—</span>
+										}
+									</td>
+									<td class="px-6 py-4">
+										<div class="flex items-center justify-end gap-1">
+											@components.EditLink("/tags", t.ID)
+											@components.DeleteButton("/tags", t.ID)
+										</div>
+									</td>
+								</tr>
+							}
+						</tbody>
+					</table>
+				</div>
+			}
+		</div>
+	}
+}
+
+templ Form(t *models.Tag, isEdit bool, errMsg string) {
+	@views.Layout(formTitle(isEdit), "/tags") {
+		<div class="max-w-2xl">
+			@components.PageHeader(formTitle(isEdit), "", "", "")
+			if errMsg != "" {
+				@components.ErrorAlert(errMsg)
+			}
+			<div class="bg-white rounded-2xl shadow-sm border border-gray-100/50 p-6 ring-1 ring-gray-900/5">
+				<form
+					if isEdit {
+						hx-put={ fmt.Sprintf("/tags/%d", t.ID) }
+					} else {
+						hx-post="/tags"
+					}
+					hx-target="body"
+					class="space-y-5"
+				>
+					@components.FormField("Nome", "name", "text", t.Name, true)
+					@components.FormField("Cor", "color", "color", ptrStr(t.Color), false)
+					<div class="flex items-center gap-3 pt-4 border-t border-gray-100">
+						<button type="submit" class="px-5 py-2.5 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-all shadow-sm font-medium text-sm">
+							if isEdit {
+							Atualizar
+						} else {
+							Cadastrar
+						}
+						</button>
+						<a href="/tags" class="px-5 py-2.5 text-gray-600 hover:text-gray-800 rounded-xl hover:bg-gray-100 transition-all font-medium text-sm">Cancelar</a>
+					</div>
+				</form>
+			</div>
+		</div>
+	}
+}
+
+func formTitle(isEdit bool) string {
+	if isEdit { return "Editar Tag" }
+	return "Nova Tag"
+}
+
+func ptrStr(s *string) string {
+	if s != nil { return *s }
+	return ""
+}

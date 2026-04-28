@@ -1,0 +1,188 @@
+package components
+
+import "fmt"
+
+templ FormField(label string, name string, fieldType string, value string, required bool) {
+	<div class="space-y-1.5">
+		<label for={ name } class="block text-sm font-medium text-gray-700">{ label }</label>
+		if required {
+			<input
+				type={ fieldType }
+				id={ name }
+				name={ name }
+				value={ value }
+				required
+				class="w-full px-3 py-2.5 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all outline-none"
+			/>
+		} else {
+			<input
+				type={ fieldType }
+				id={ name }
+				name={ name }
+				value={ value }
+				class="w-full px-3 py-2.5 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all outline-none"
+			/>
+		}
+	</div>
+}
+
+templ TextArea(label string, name string, value string, required bool) {
+	<div class="space-y-1.5">
+		<label for={ name } class="block text-sm font-medium text-gray-700">{ label }</label>
+		if required {
+			<textarea
+				id={ name }
+				name={ name }
+				rows="3"
+				required
+				class="w-full px-3 py-2.5 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all outline-none resize-none"
+			>{ value }</textarea>
+		} else {
+			<textarea
+				id={ name }
+				name={ name }
+				rows="3"
+				class="w-full px-3 py-2.5 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all outline-none resize-none"
+			>{ value }</textarea>
+		}
+	</div>
+}
+
+type SelectOption struct {
+	Value string
+	Label string
+}
+
+templ SelectField(label string, name string, options []SelectOption, selected string, required bool) {
+	<div class="space-y-1.5">
+		<label for={ name } class="block text-sm font-medium text-gray-700">{ label }</label>
+		if required {
+			<select
+				id={ name }
+				name={ name }
+				required
+				class="w-full px-3 py-2.5 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all outline-none bg-white"
+			>
+				<option value="">Selecione...</option>
+				for _, opt := range options {
+					if opt.Value == selected {
+						<option value={ opt.Value } selected>{ opt.Label }</option>
+					} else {
+						<option value={ opt.Value }>{ opt.Label }</option>
+					}
+				}
+			</select>
+		} else {
+			<select
+				id={ name }
+				name={ name }
+				class="w-full px-3 py-2.5 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all outline-none bg-white"
+			>
+				<option value="">Selecione...</option>
+				for _, opt := range options {
+					if opt.Value == selected {
+						<option value={ opt.Value } selected>{ opt.Label }</option>
+					} else {
+						<option value={ opt.Value }>{ opt.Label }</option>
+					}
+				}
+			</select>
+		}
+	</div>
+}
+
+templ Checkbox(label string, name string, checked bool) {
+	<div class="flex items-center gap-2">
+		if checked {
+			<input type="checkbox" id={ name } name={ name } value="true" checked class="w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500"/>
+		} else {
+			<input type="checkbox" id={ name } name={ name } value="true" class="w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500"/>
+		}
+		<label for={ name } class="text-sm font-medium text-gray-700">{ label }</label>
+	</div>
+}
+
+templ NumberField(label string, name string, value string, step string, required bool) {
+	<div class="space-y-1.5">
+		<label for={ name } class="block text-sm font-medium text-gray-700">{ label }</label>
+		if required {
+			<input
+				type="number"
+				id={ name }
+				name={ name }
+				value={ value }
+				step={ step }
+				required
+				class="w-full px-3 py-2.5 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all outline-none"
+			/>
+		} else {
+			<input
+				type="number"
+				id={ name }
+				name={ name }
+				value={ value }
+				step={ step }
+				class="w-full px-3 py-2.5 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all outline-none"
+			/>
+		}
+	</div>
+}
+
+templ PageHeader(title string, subtitle string, newURL string, newLabel string) {
+	<div class="flex items-center justify-between mb-6">
+		<div>
+			<h2 class="text-2xl font-bold text-gray-900 tracking-tight">{ title }</h2>
+			if subtitle != "" {
+				<p class="text-sm text-gray-500 mt-1">{ subtitle }</p>
+			}
+		</div>
+		if newURL != "" {
+			<a href={ templ.SafeURL(newURL) } class="px-4 py-2.5 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-all shadow-sm hover:shadow-md font-medium flex items-center gap-2 active:scale-95 text-sm">
+				<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+				{ newLabel }
+			</a>
+		}
+	</div>
+}
+
+templ EmptyState(message string) {
+	<div class="text-center py-12">
+		<svg class="w-16 h-16 mx-auto text-gray-300 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"></path></svg>
+		<p class="text-gray-500 text-sm">{ message }</p>
+	</div>
+}
+
+templ DeleteButton(url string, id uint) {
+	<button
+		hx-delete={ fmt.Sprintf("%s/%d", url, id) }
+		hx-confirm="Tem certeza que deseja excluir?"
+		hx-target="closest tr"
+		hx-swap="outerHTML"
+		class="text-red-600 hover:text-red-800 transition-colors p-1.5 rounded-lg hover:bg-red-50"
+	>
+		<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+	</button>
+}
+
+templ EditLink(url string, id uint) {
+	<a
+		href={ templ.SafeURL(fmt.Sprintf("%s/%d/edit", url, id)) }
+		class="text-blue-600 hover:text-blue-800 transition-colors p-1.5 rounded-lg hover:bg-blue-50"
+	>
+		<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+	</a>
+}
+
+templ SuccessAlert(message string) {
+	<div class="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-xl mb-4 flex items-center gap-2 text-sm" role="alert">
+		<svg class="w-5 h-5 text-emerald-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+		<span>{ message }</span>
+	</div>
+}
+
+templ ErrorAlert(message string) {
+	<div class="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-xl mb-4 flex items-center gap-2 text-sm" role="alert">
+		<svg class="w-5 h-5 text-red-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+		<span>{ message }</span>
+	</div>
+}

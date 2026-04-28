@@ -1,0 +1,154 @@
+package product
+
+import (
+	"finances/components"
+	"finances/models"
+	"finances/views"
+	"fmt"
+)
+
+templ List(products []models.Product) {
+	@views.Layout("Produtos", "/products") {
+		@components.PageHeader("Produtos", "Gerencie os produtos monitorados.", "/products/new", "Novo Produto")
+		<div class="bg-white rounded-2xl shadow-sm border border-gray-100/50 overflow-hidden ring-1 ring-gray-900/5">
+			if len(products) == 0 {
+				@components.EmptyState("Nenhum produto cadastrado ainda.")
+			} else {
+				<div class="overflow-x-auto">
+					<table class="w-full text-sm">
+						<thead>
+							<tr class="bg-gray-50/80 border-b border-gray-100">
+								<th class="text-left px-6 py-3.5 font-semibold text-gray-600">Nome</th>
+								<th class="text-left px-6 py-3.5 font-semibold text-gray-600">Marca</th>
+								<th class="text-left px-6 py-3.5 font-semibold text-gray-600">Categoria</th>
+								<th class="text-left px-6 py-3.5 font-semibold text-gray-600">Unid. Padrão</th>
+								<th class="text-center px-6 py-3.5 font-semibold text-gray-600">Ativo</th>
+								<th class="text-right px-6 py-3.5 font-semibold text-gray-600">Ações</th>
+							</tr>
+						</thead>
+						<tbody class="divide-y divide-gray-50">
+							for _, p := range products {
+								<tr class="hover:bg-gray-50/50 transition-colors">
+									<td class="px-6 py-4 font-medium text-gray-900">{ p.Name }</td>
+									<td class="px-6 py-4 text-gray-600">
+										if p.Brand != nil {
+											{ *p.Brand }
+										} else {
+											<span class="text-gray-400">—</span>
+										}
+									</td>
+									<td class="px-6 py-4 text-gray-600">
+										if p.ProductCategory != nil {
+											{ p.ProductCategory.Name }
+										} else {
+											<span class="text-gray-400">—</span>
+										}
+									</td>
+									<td class="px-6 py-4 text-gray-600">
+										if p.DefaultUnit != nil {
+											{ p.DefaultUnit.Symbol }
+										} else {
+											<span class="text-gray-400">—</span>
+										}
+									</td>
+									<td class="px-6 py-4 text-center">
+										if p.IsActive {
+											<span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span>
+										} else {
+											<span class="w-2.5 h-2.5 rounded-full bg-gray-300 inline-block"></span>
+										}
+									</td>
+									<td class="px-6 py-4">
+										<div class="flex items-center justify-end gap-1">
+											@components.EditLink("/products", p.ID)
+											@components.DeleteButton("/products", p.ID)
+										</div>
+									</td>
+								</tr>
+							}
+						</tbody>
+					</table>
+				</div>
+			}
+		</div>
+	}
+}
+
+templ Form(p *models.Product, categories []models.ProductCategory, units []models.Unit, isEdit bool, errMsg string) {
+	@views.Layout(formTitle(isEdit), "/products") {
+		<div class="max-w-2xl">
+			@components.PageHeader(formTitle(isEdit), "", "", "")
+			if errMsg != "" {
+				@components.ErrorAlert(errMsg)
+			}
+			<div class="bg-white rounded-2xl shadow-sm border border-gray-100/50 p-6 ring-1 ring-gray-900/5">
+				<form
+					if isEdit {
+						hx-put={ fmt.Sprintf("/products/%d", p.ID) }
+					} else {
+						hx-post="/products"
+					}
+					hx-target="body"
+					class="space-y-5"
+				>
+					@components.FormField("Nome", "name", "text", p.Name, true)
+					@components.FormField("Marca", "brand", "text", ptrStr(p.Brand), false)
+					@components.FormField("Tipo de Produto", "product_type", "text", ptrStr(p.ProductType), false)
+					@components.FormField("Código de Barras", "barcode", "text", ptrStr(p.Barcode), false)
+					@components.SelectField("Categoria", "product_category_id", catOptions(categories), ptrUintStr(p.ProductCategoryID), false)
+					@components.SelectField("Unidade Padrão", "default_unit_id", unitOptions(units), ptrUintStr(p.DefaultUnitID), false)
+					@components.SelectField("Unidade de Referência", "reference_unit_id", unitOptions(units), ptrUintStr(p.ReferenceUnitID), false)
+					@components.NumberField("Tamanho da Embalagem (un. ref.)", "package_size_in_reference_unit", ptrFloat64Str(p.PackageSizeInReferenceUnit), "0.00000001", false)
+					@components.Checkbox("Ativo", "is_active", p.IsActive)
+					@components.TextArea("Observações", "notes", ptrStr(p.Notes), false)
+					<div class="flex items-center gap-3 pt-4 border-t border-gray-100">
+						<button type="submit" class="px-5 py-2.5 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-all shadow-sm font-medium text-sm">
+							if isEdit {
+							Atualizar
+						} else {
+							Cadastrar
+						}
+						</button>
+						<a href="/products" class="px-5 py-2.5 text-gray-600 hover:text-gray-800 rounded-xl hover:bg-gray-100 transition-all font-medium text-sm">Cancelar</a>
+					</div>
+				</form>
+			</div>
+		</div>
+	}
+}
+
+func formTitle(isEdit bool) string {
+	if isEdit { return "Editar Produto" }
+	return "Novo Produto"
+}
+
+func ptrStr(s *string) string {
+	if s != nil { return *s }
+	return ""
+}
+
+func ptrUintStr(u *uint) string {
+	if u != nil { return fmt.Sprintf("%d", *u) }
+	return ""
+}
+
+func ptrFloat64Str(f *float64) string {
+	if f != nil { return fmt.Sprintf("%g", *f) }
+	return ""
+}
+
+func catOptions(cats []models.ProductCategory) []components.SelectOption {
+	opts := make([]components.SelectOption, len(cats))
+	for i, c := range cats {
+		opts[i] = components.SelectOption{Value: fmt.Sprintf("%d", c.ID), Label: c.Name}
+	}
+	return opts
+}
+
+func unitOptions(units []models.Unit) []components.SelectOption {
+	opts := make([]components.SelectOption, len(units))
+	for i, u := range units {
+		opts[i] = components.SelectOption{Value: fmt.Sprintf("%d", u.ID), Label: fmt.Sprintf("%s (%s)", u.Name, u.Symbol)}
+	}
+	return opts
+}

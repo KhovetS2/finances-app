@@ -1,0 +1,124 @@
+package product_price_alert
+
+import (
+	"finances/components"
+	"finances/models"
+	"finances/views"
+	"fmt"
+)
+
+templ List(alerts []models.ProductPriceAlertConfig) {
+	@views.Layout("Alertas de Preço", "/price-alerts") {
+		@components.PageHeader("Alertas de Preço", "Monitore preços dos produtos.", "/price-alerts/new", "Novo Alerta")
+		<div class="bg-white rounded-2xl shadow-sm border border-gray-100/50 overflow-hidden ring-1 ring-gray-900/5">
+			if len(alerts) == 0 {
+				@components.EmptyState("Nenhum alerta de preço cadastrado.")
+			} else {
+				<div class="overflow-x-auto">
+					<table class="w-full text-sm">
+						<thead>
+							<tr class="bg-gray-50/80 border-b border-gray-100">
+								<th class="text-left px-6 py-3.5 font-semibold text-gray-600">Produto</th>
+								<th class="text-left px-6 py-3.5 font-semibold text-gray-600">Pessoa</th>
+								<th class="text-right px-6 py-3.5 font-semibold text-gray-600">Preço Alvo</th>
+								<th class="text-left px-6 py-3.5 font-semibold text-gray-600">Modo</th>
+								<th class="text-center px-6 py-3.5 font-semibold text-gray-600">Ativo</th>
+								<th class="text-right px-6 py-3.5 font-semibold text-gray-600">Ações</th>
+							</tr>
+						</thead>
+						<tbody class="divide-y divide-gray-50">
+							for _, a := range alerts {
+								<tr class="hover:bg-gray-50/50 transition-colors">
+									<td class="px-6 py-4 font-medium text-gray-900">{ a.Product.Name }</td>
+									<td class="px-6 py-4 text-gray-600">{ a.ManagedPerson.Name }</td>
+									<td class="px-6 py-4 text-right font-mono text-gray-700">{ fmt.Sprintf("R$ %.4f", a.TargetPricePerReferenceUnit) }</td>
+									<td class="px-6 py-4">
+										<span class="px-2.5 py-1 rounded-full text-xs font-medium bg-violet-50 text-violet-700">{ modeLabel(a.ComparisonMode) }</span>
+									</td>
+									<td class="px-6 py-4 text-center">
+										if a.IsActive {
+											<span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span>
+										} else {
+											<span class="w-2.5 h-2.5 rounded-full bg-gray-300 inline-block"></span>
+										}
+									</td>
+									<td class="px-6 py-4">
+										<div class="flex items-center justify-end gap-1">
+											@components.EditLink("/price-alerts", a.ID)
+											@components.DeleteButton("/price-alerts", a.ID)
+										</div>
+									</td>
+								</tr>
+							}
+						</tbody>
+					</table>
+				</div>
+			}
+		</div>
+	}
+}
+
+templ Form(a *models.ProductPriceAlertConfig, persons []models.ManagedPerson, products []models.Product, isEdit bool, errMsg string) {
+	@views.Layout(formTitle(isEdit), "/price-alerts") {
+		<div class="max-w-2xl">
+			@components.PageHeader(formTitle(isEdit), "", "", "")
+			if errMsg != "" {
+				@components.ErrorAlert(errMsg)
+			}
+			<div class="bg-white rounded-2xl shadow-sm border border-gray-100/50 p-6 ring-1 ring-gray-900/5">
+				<form
+					if isEdit {
+						hx-put={ fmt.Sprintf("/price-alerts/%d", a.ID) }
+					} else {
+						hx-post="/price-alerts"
+					}
+					hx-target="body"
+					class="space-y-5"
+				>
+					@components.SelectField("Pessoa", "managed_person_id", personOpts(persons), fmt.Sprintf("%d", a.ManagedPersonID), true)
+					@components.SelectField("Produto", "product_id", productOpts(products), fmt.Sprintf("%d", a.ProductID), true)
+					@components.NumberField("Preço Alvo (por un. ref.)", "target_price_per_reference_unit", fmt.Sprintf("%.8f", a.TargetPricePerReferenceUnit), "0.00000001", true)
+					@components.SelectField("Modo de Comparação", "comparison_mode", modeOpts(), a.ComparisonMode, true)
+					@components.Checkbox("Ativo", "is_active", a.IsActive)
+					@components.TextArea("Observações", "notes", ptrStr(a.Notes), false)
+					<div class="flex items-center gap-3 pt-4 border-t border-gray-100">
+						<button type="submit" class="px-5 py-2.5 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-all shadow-sm font-medium text-sm">
+							if isEdit {
+							Atualizar
+						} else {
+							Cadastrar
+						}
+						</button>
+						<a href="/price-alerts" class="px-5 py-2.5 text-gray-600 hover:text-gray-800 rounded-xl hover:bg-gray-100 transition-all font-medium text-sm">Cancelar</a>
+					</div>
+				</form>
+			</div>
+		</div>
+	}
+}
+
+func formTitle(isEdit bool) string { if isEdit { return "Editar Alerta" }; return "Novo Alerta" }
+func ptrStr(s *string) string { if s != nil { return *s }; return "" }
+func modeLabel(m string) string {
+	switch m {
+	case "below_target": return "Abaixo do Alvo"
+	case "below_avg_last_3": return "Abaixo Média 3m"
+	case "below_avg_last_6": return "Abaixo Média 6m"
+	case "below_min_last_6": return "Abaixo Mín. 6m"
+	}
+	return m
+}
+func personOpts(ps []models.ManagedPerson) []components.SelectOption {
+	o := make([]components.SelectOption, len(ps)); for i, p := range ps { o[i] = components.SelectOption{Value: fmt.Sprintf("%d", p.ID), Label: p.Name} }; return o
+}
+func productOpts(ps []models.Product) []components.SelectOption {
+	o := make([]components.SelectOption, len(ps)); for i, p := range ps { o[i] = components.SelectOption{Value: fmt.Sprintf("%d", p.ID), Label: p.Name} }; return o
+}
+func modeOpts() []components.SelectOption {
+	return []components.SelectOption{
+		{Value: "below_target", Label: "Abaixo do Alvo"},
+		{Value: "below_avg_last_3", Label: "Abaixo da Média (3 meses)"},
+		{Value: "below_avg_last_6", Label: "Abaixo da Média (6 meses)"},
+		{Value: "below_min_last_6", Label: "Abaixo do Mínimo (6 meses)"},
+	}
+}

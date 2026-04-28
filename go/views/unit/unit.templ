@@ -1,0 +1,53 @@
+package unit
+
+import (
+	"finances/components"
+	"finances/models"
+	"finances/views"
+	"fmt"
+)
+
+templ List(groups []models.UnitGroup) {
+	@views.Layout("Unidades", "/units") {
+		@components.PageHeader("Unidades de Medida", "Unidades de medida disponíveis no sistema (somente leitura).", "", "")
+		for _, g := range groups {
+			<div class="bg-white rounded-2xl shadow-sm border border-gray-100/50 overflow-hidden ring-1 ring-gray-900/5 mb-6">
+				<div class="px-6 py-4 bg-gray-50/50 border-b border-gray-100">
+					<h3 class="font-semibold text-gray-900">{ g.Name } <span class="text-sm font-normal text-gray-500">({ g.Code } — base: { g.BaseSymbol })</span></h3>
+				</div>
+				<div class="overflow-x-auto">
+					<table class="w-full text-sm">
+						<thead>
+							<tr class="border-b border-gray-100">
+								<th class="text-left px-6 py-3 font-semibold text-gray-600">Código</th>
+								<th class="text-left px-6 py-3 font-semibold text-gray-600">Nome</th>
+								<th class="text-left px-6 py-3 font-semibold text-gray-600">Símbolo</th>
+								<th class="text-right px-6 py-3 font-semibold text-gray-600">Fator Base</th>
+								<th class="text-center px-6 py-3 font-semibold text-gray-600">Base?</th>
+								<th class="text-right px-6 py-3 font-semibold text-gray-600">Casas Decimais</th>
+							</tr>
+						</thead>
+						<tbody class="divide-y divide-gray-50">
+							for _, u := range g.Units {
+								<tr class="hover:bg-gray-50/50 transition-colors">
+									<td class="px-6 py-3 font-mono text-gray-700">{ u.Code }</td>
+									<td class="px-6 py-3 text-gray-900">{ u.Name }</td>
+									<td class="px-6 py-3 text-gray-600">{ u.Symbol }</td>
+									<td class="px-6 py-3 text-right font-mono text-gray-700">{ fmt.Sprintf("%.8f", u.ToBaseFactor) }</td>
+									<td class="px-6 py-3 text-center">
+										if u.IsBaseUnit {
+											<span class="px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700">Sim</span>
+										} else {
+											<span class="px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-500">Não</span>
+										}
+									</td>
+									<td class="px-6 py-3 text-right text-gray-600">{ fmt.Sprintf("%d", u.DecimalScale) }</td>
+								</tr>
+							}
+						</tbody>
+					</table>
+				</div>
+			</div>
+		}
+	}
+}
